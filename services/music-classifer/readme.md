@@ -1,0 +1,1 @@
+uvicorn app.main:app --host localhost --port 3013 --reload

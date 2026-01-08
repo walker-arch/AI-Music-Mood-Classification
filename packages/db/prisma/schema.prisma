@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+// schema.prisma
+
+enum Role {
+  user
+  admin
+}
+
+model User {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  email     String    @unique
+  name      String
+  password  String
+  mobile    String
+  role      Role      @default(user)
+  refresh   String?
+  isBlocked Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  lastLogin DateTime?
+  isDeleted Boolean   @default(false)
+
+  // relations
+  playHistory PlayHistory[]
+  preferences UserPreference?
+}
+
+enum Mood {
+  happy
+  sad
+  angry
+  relaxed
+  romantic
+  energetic
+  chill
+  focus
+}
+
+model Song {
+  id       String  @id @default(auto()) @map("_id") @db.ObjectId
+  title    String
+  artist   String?
+  duration Int?
+  language String?
+
+  fileId String @db.ObjectId
+  file   File   @relation(fields: [fileId], references: [id])
+
+  mood       Mood?
+  confidence Float?
+
+  isProcessed Boolean @default(false)
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // relations (YOU WERE MISSING THESE)
+  embedding     Embedding?
+  lyrics        Lyrics?
+  playlistSongs PlaylistSong[]
+  playHistory   PlayHistory[]
+}
+
+model File {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  songUrl   String
+  mimeType  String?
+  size      Int?
+  provider  String? // s3 | gcs | local
+  createdAt DateTime @default(now())
+  isDeleted Boolean  @default(false)
+
+  // relations
+  songs Song[]
+}
+
+model Embedding {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  songId    String   @unique @db.ObjectId
+  vector    Float[] // OpenL3 embedding
+  model     String // openl3-512
+  createdAt DateTime @default(now())
+
+  song Song @relation(fields: [songId], references: [id])
+}
+
+model Lyrics {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  songId    String   @unique @db.ObjectId
+  text      String
+  language  String?
+  createdAt DateTime @default(now())
+
+  song Song @relation(fields: [songId], references: [id])
+}
+
+model Playlist {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  mood        Mood
+  description String?
+  isSystem    Boolean  @default(true) // system-generated
+  createdAt   DateTime @default(now())
+
+  songs PlaylistSong[]
+}
+
+model PlaylistSong {
+  id         String @id @default(auto()) @map("_id") @db.ObjectId
+  playlistId String @db.ObjectId
+  songId     String @db.ObjectId
+
+  playlist Playlist @relation(fields: [playlistId], references: [id])
+  song     Song     @relation(fields: [songId], references: [id])
+}
+
+model PlayHistory {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @db.ObjectId
+  songId String @db.ObjectId
+
+  action    String // play | skip | like | dislike
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  song Song @relation(fields: [songId], references: [id])
+}
+
+model UserPreference {
+  id             String  @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String  @unique @db.ObjectId
+  preferredMoods Mood[]
+  autoPlay       Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+}
